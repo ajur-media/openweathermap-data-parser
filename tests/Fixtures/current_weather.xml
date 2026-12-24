@@ -1,0 +1,18 @@
+<current>
+  <city id="536203" name="Sankt-Peterburg">
+    <coord lat="59.9" lon="30.3"/>
+    <country>RU</country>
+    <sun rise="2024-12-24T08:00:00" set="2024-12-24T15:00:00"/>
+  </city>
+  <temperature value="1.5" min="0.5" max="2.5" unit="celsius"/>
+  <humidity value="80" unit="%"/>
+  <pressure value="1012" unit="hPa"/>
+  <wind>
+    <speed value="2.5" name="Wind"/>
+    <direction value="120" code="SE" name="Southeast"/>
+  </wind>
+  <clouds value="10" name="few clouds"/>
+  <precipitation value="0.5" mode="rain" unit="mm"/>
+  <weather number="800" value="clear sky" icon="01d"/>
+  <lastupdate value="2024-12-24T12:00:00"/>
+</current>

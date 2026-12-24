@@ -38,7 +38,8 @@
     "mj4444/simple-http-client": "0.2.0"
   },
   "require-dev": {
-    "rector/rector": "^1.2"
+    "rector/rector": "^1.2",
+    "phpunit/phpunit": "^11"
   },
   "autoload": {
     "psr-4": {

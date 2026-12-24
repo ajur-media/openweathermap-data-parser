@@ -1,0 +1,24 @@
+<weatherdata>
+  <location>
+    <name>Sankt-Peterburg</name>
+    <country>RU</country>
+    <location geobaseid="536203" latitude="59.9" longitude="30.3"/>
+  </location>
+  <sun rise="2024-12-24T08:00:00" set="2024-12-24T15:00:00"/>
+  <meta>
+    <lastupdate>2024-12-24T12:00:00</lastupdate>
+  </meta>
+  <forecast>
+    <time from="2024-12-24T12:00:00" to="2024-12-24T15:00:00">
+      <symbol number="800" name="clear sky" var="01d"/>
+      <precipitation value="0" type="no"/>
+      <windDirection deg="120" code="SE" name="Southeast"/>
+      <windSpeed mps="2.5" name="Wind"/>
+      <temperature unit="celsius" value="1.5" min="0.5" max="2.5" day="1.5" morn="0.5" eve="2.0" night="-1.0"/>
+      <humidity value="80" unit="%"/>
+      <pressure value="1012" unit="hPa"/>
+      <clouds all="10" unit="%" value="few clouds"/>
+      <lastupdate value="2024-12-24T11:00:00"/>
+    </time>
+  </forecast>
+</weatherdata>

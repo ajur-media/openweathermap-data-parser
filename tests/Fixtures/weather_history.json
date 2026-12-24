@@ -1,0 +1,56 @@
+{
+  "cod": "200",
+  "calctime": 0.1,
+  "city_id": 536203,
+  "list": [
+    {
+      "dt": 1735000000,
+      "main": {
+        "temp": 274.65,
+        "temp_min": 273.15,
+        "temp_max": 275.15,
+        "pressure": 1012,
+        "humidity": 80
+      },
+      "weather": [
+        {
+          "id": 800,
+          "description": "clear sky",
+          "icon": "01d"
+        }
+      ],
+      "clouds": {
+        "all": 10
+      },
+      "wind": {
+        "speed": 2.5
+      },
+      "rain": {
+        "3h": 0.5
+      }
+    },
+    {
+      "dt": 1735003600,
+      "main": {
+        "temp": 273.65,
+        "temp_min": 272.15,
+        "temp_max": 274.15,
+        "pressure": 1011,
+        "humidity": 85
+      },
+      "weather": [
+        {
+          "id": 801,
+          "description": "few clouds",
+          "icon": "02d"
+        }
+      ],
+      "clouds": {
+        "all": 20
+      },
+      "wind": {
+        "speed": 2.0
+      }
+    }
+  ]
+}

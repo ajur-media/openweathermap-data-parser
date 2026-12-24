@@ -6,7 +6,9 @@
 .gitignore          export-ignore
 .github             export-ignore
 test                export-ignore
+tests               export-ignore
 vendor              export-ignore
 makefile            export-ignore
 phpunit.xml         export-ignore
+phpunit.xml.dist    export-ignore
 

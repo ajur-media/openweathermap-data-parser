@@ -1,0 +1,46 @@
+{
+  "coord": {
+    "lon": 30.3,
+    "lat": 59.9
+  },
+  "weather": [
+    {
+      "id": 800,
+      "main": "Clear",
+      "description": "clear sky",
+      "icon": "01d"
+    }
+  ],
+  "base": "stations",
+  "main": {
+    "temp": 1.5,
+    "feels_like": 0.2,
+    "temp_min": 0.5,
+    "temp_max": 2.5,
+    "pressure": 1012,
+    "humidity": 80
+  },
+  "visibility": 10000,
+  "wind": {
+    "speed": 2.5,
+    "deg": 120
+  },
+  "clouds": {
+    "all": 10
+  },
+  "rain": {
+    "1h": 0.5
+  },
+  "dt": 1735032000,
+  "sys": {
+    "type": 2,
+    "id": 2000000,
+    "country": "RU",
+    "sunrise": 1735020000,
+    "sunset": 1735045200
+  },
+  "timezone": 10800,
+  "id": 536203,
+  "name": "Sankt-Peterburg",
+  "cod": 200
+}
