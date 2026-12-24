@@ -571,8 +571,8 @@ class OpenWeatherMap implements OpenWeatherMapInterface
         if (!is_float($lat) || !is_float($lon)) {
             throw new InvalidArgumentException('$lat and $lon must be floating point numbers');
         }
-        if (interface_exists('DateTimeInterface') && !$dateTime instanceof \DateTimeInterface || !$dateTime instanceof \DateTime) {
-            throw new InvalidArgumentException('$dateTime must be an instance of \DateTime or \DateTimeInterface');
+        if (!$dateTime instanceof \DateTimeInterface) {
+            throw new InvalidArgumentException('$dateTime must be an instance of \DateTimeInterface');
         }
         $url = $this->buildUVIndexUrl($lat, $lon, $dateTime, $timePrecision);
 
@@ -680,9 +680,10 @@ class OpenWeatherMap implements OpenWeatherMapInterface
                 default:
                     throw new InvalidArgumentException('$timePrecision is invalid.');
             }
-            // OWM only accepts UTC timezones.
-            $dateTime->setTimezone(new \DateTimeZone('UTC'));
-            $dateTime = $dateTime->format($format);
+            // OWM only accepts UTC timezones. Do not mutate the caller's object.
+            $dateTime = \DateTimeImmutable::createFromInterface($dateTime)
+                ->setTimezone(new \DateTimeZone('UTC'))
+                ->format($format);
         } else {
             $dateTime = 'current';
         }

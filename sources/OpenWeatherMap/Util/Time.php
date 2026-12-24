@@ -40,23 +40,28 @@ class Time
     /**
      * Create a new time object.
      *
-     * @param string|\DateTime      $from The start time for the forecast.
-     * @param string|\DateTime|null $to   The end time for the forecast.
+     * @param string|\DateTime $from    The start time for the forecast.
+     * @param string|\DateTime|null $to The end time for the forecast.
      *
+     * @throws \Exception
      * @internal
      */
     public function __construct($from, $to = null)
     {
         $utctz = new \DateTimeZone('UTC');
+
+        $from = ($from instanceof \DateTimeInterface)
+            ? \DateTime::createFromInterface($from)
+            : new \DateTime((string)$from, $utctz);
+
         if (isset($to)) {
-            $from = ($from instanceof \DateTime) ? $from : new \DateTime((string)$from, $utctz);
-            $to = ($to instanceof \DateTime) ? $to : new \DateTime((string)$to, $utctz);
-            $day = new \DateTime($from->format('Y-m-d'), $utctz);
+            $to = ($to instanceof \DateTimeInterface)
+                ? \DateTime::createFromInterface($to)
+                : new \DateTime((string)$to, $utctz);
+            $day = (clone $from)->setTime(0, 0, 0);
         } else {
-            $from = ($from instanceof \DateTime) ? $from : new \DateTime((string)$from, $utctz);
-            $day = $from = new \DateTime($from->format('Y-m-d'), $utctz);
-            $to = clone $from;
-            $to = $to->add(new \DateInterval('PT23H59M59S'));
+            $day = (clone $from)->setTime(0, 0, 0);
+            $to = (clone $from)->setTime(23, 59, 59);
         }
 
         $this->from = $from;
