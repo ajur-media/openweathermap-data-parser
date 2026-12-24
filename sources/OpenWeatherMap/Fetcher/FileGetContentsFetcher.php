@@ -17,6 +17,8 @@
 
 namespace AJUR\OpenWeatherMap\Fetcher;
 
+use AJUR\OpenWeatherMap\Exception as OWMException;
+
 /**
  * Class FileGetContentsFetcher.
  *
@@ -24,11 +26,40 @@ namespace AJUR\OpenWeatherMap\Fetcher;
  */
 class FileGetContentsFetcher implements FetcherInterface
 {
+    private int $timeout;
+
+    public function __construct(int $timeout = 10)
+    {
+        if ($timeout <= 0) {
+            throw new \InvalidArgumentException('$timeout must be a positive integer.');
+        }
+
+        $this->timeout = $timeout;
+    }
+
     /**
      * {@inheritdoc}
      */
     public function fetch($url)
     {
-        return file_get_contents($url);
+        if (!is_string($url) || trim($url) === '') {
+            throw new \InvalidArgumentException('$url must be a non-empty string.');
+        }
+
+        $context = stream_context_create([
+            'http' => [
+                'timeout' => $this->timeout,
+                'ignore_errors' => false,
+            ],
+        ]);
+
+        $content = @file_get_contents($url, false, $context);
+
+        if ($content === false) {
+            $error = error_get_last();
+            throw new OWMException('HTTP request failed: ' . ($error['message'] ?? 'unknown error'));
+        }
+
+        return $content;
     }
 }

@@ -34,7 +34,8 @@
     "ext-curl": "*",
     "ext-simplexml": "*",
     "ext-json": "*",
-    "ext-libxml": "*"
+    "ext-libxml": "*",
+    "mj4444/simple-http-client": "0.2.0"
   },
   "require-dev": {
     "rector/rector": "^1.2"
