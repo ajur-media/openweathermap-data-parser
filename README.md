@@ -1,76 +1,161 @@
 OpenWeatherMap PHP API
 ======================
 
-A PHP class to retrieve and parse weather data from [OpenWeatherMap.org](http://www.OpenWeatherMap.org). 
+A PHP library to retrieve and parse weather data from [OpenWeatherMap.org](https://openweathermap.org).
+It normalizes and abstracts OpenWeatherMap responses and provides typed value objects for current weather,
+forecasts, history, weather groups and UV index data.
 
-This library aims to normalise the provided data and remove some inconsistencies.
-This library is neither maintained by OpenWeatherMap nor their official PHP API.
+This library is neither maintained by OpenWeatherMap nor is it their official PHP API.
 
-<!-- 
-[![Build Status](https://travis-ci.org/cmfcmf/OpenWeatherMap-PHP-Api.svg?branch=master)](https://travis-ci.org/cmfcmf/OpenWeatherMap-PHP-Api)
-[![license](https://img.shields.io/github/license/cmfcmf/OpenWeatherMap-PHP-Api.svg)](https://github.com/cmfcmf/OpenWeatherMap-PHP-Api/blob/master/LICENSE)
-[![release](https://img.shields.io/github/release/cmfcmf/OpenWeatherMap-PHP-Api.svg)](https://github.com/cmfcmf/OpenWeatherMap-PHP-Api/releases)
-[![codecov](https://codecov.io/gh/cmfcmf/OpenWeatherMap-PHP-Api/branch/master/graph/badge.svg)](https://codecov.io/gh/cmfcmf/OpenWeatherMap-PHP-Api)
-[![Scrutinizer Quality Score](https://scrutinizer-ci.com/g/cmfcmf/OpenWeatherMap-PHP-Api/badges/quality-score.png?s=f31ca08aa8896416cf162403d34362f0a5da0966)](https://scrutinizer-ci.com/g/cmfcmf/OpenWeatherMap-PHP-Api/)
-<br>
-[![SensioLabsInsight](https://insight.sensiolabs.com/projects/0addfb24-e2b4-4feb-848e-86b2078ca104/big.png)](https://insight.sensiolabs.com/projects/0addfb24-e2b4-4feb-848e-86b2078ca104)
--->
+Requirements
+============
+
+- PHP 8.2 or higher
+- Extensions: `curl`, `json`, `libxml`, `simplexml`, `xml`
+- Composer
+
+Main dependencies:
+
+- `psr/log` for optional PSR-3 logging
+- `mj4444/simple-http-client` for HTTP transport in the default `CurlFetcher`
 
 Installation
 ============
-This library can be found on [Packagist](https://packagist.org/packages/cmfcmf/openweathermap-php-api).
-The recommended way to install and use it is through [Composer](http://getcomposer.org).
 
-    composer require ajur-media/openweathermap-data-parser
+```shell
+composer require ajur-media/openweathermap-data-parser
+```
 
+Example
+=======
 
-Example call
-============
 ```php
 <?php
+
 use AJUR\OpenWeatherMap;
 use AJUR\OpenWeatherMap\Exception as OWMException;
 
-// Must point to composer's autoload file.
 require 'vendor/autoload.php';
 
-// Language of data (try your own language here!):
-$lang = 'ru';
-
-// Units (can be 'metric' or 'imperial' [default]):
-$units = 'metric';
-
-// Create OpenWeatherMap object. 
-// Don't use caching (take a look into Examples/Cache.php to see how it works).
+// The API key is required and must not be empty.
 $owm = new OpenWeatherMap('YOUR-API-KEY');
 
 try {
-    $weather = $owm->getWeather('Berlin', $units, $lang);
-} catch(OWMException $e) {
-    echo 'OpenWeatherMap exception: ' . $e->getMessage() . ' (Code ' . $e->getCode() . ').';
-} catch(\Exception $e) {
-    echo 'General exception: ' . $e->getMessage() . ' (Code ' . $e->getCode() . ').';
-}
+    // Query: city name, city id, coordinates array ['lat' => ..., 'lon' => ...], or 'zip:12345,CC'
+    $weather = $owm->getWeather('Berlin', 'metric', 'en');
 
-echo $weather->temperature;
+    echo $weather->temperature;               // e.g. "1.5 &deg;C"
+    echo $weather->humidity->getFormatted();  // e.g. "80 %"
+    echo $weather->weather->getIconUrl();
+} catch (OWMException $e) {
+    echo 'OpenWeatherMap error: ' . $e->getMessage() . ' (code ' . $e->getCode() . ')' . PHP_EOL;
+} catch (\Exception $e) {
+    echo 'Error: ' . $e->getMessage() . PHP_EOL;
+}
 ```
 
-<!-- 
-For more example code and instructions on how to use this library, please take a look into  the `Docs` folder. 
+Forecast example
+================
 
-Make sure to get an API Key from http://home.openweathermap.org/ and put it into `Docs/ApiKey.ini`.
-- `CurrentWeather.php` Shows how to receive the current weather.
-- `WeatherForecast.php` Shows how to receive weather forecasts.
-- `WeatherHistory.php` Shows how to receive weather history.
-- `Cache.php` Shows how to implement and use a cache.
--->
+```php
+$forecast = $owm->getWeatherForecast('Berlin', 'metric', 'ru', '', 3);
+
+foreach ($forecast as $item) {
+    echo $item->time->from->format('Y-m-d H:i') . ': ' . $item->temperature . PHP_EOL;
+}
+```
+
+More API methods:
+
+- `getWeatherGroup(array $ids, ...)` — current weather for several city ids
+- `getDailyWeatherForecast(...)` — daily forecast
+- `getWeatherHistory(...)` — historical weather
+- `getCurrentUVIndex(float $lat, float $lon)` — current UV index
+- `getUVIndex(float $lat, float $lon, \DateTimeInterface $dateTime, string $timePrecision = 'day')` — UV index for a date/time
+- `getRaw*` methods — raw API responses
+
+Configuration
+=============
+
+Logging
+-------
+
+```php
+use Psr\Log\LoggerInterface;
+
+$owm = new OpenWeatherMap('YOUR-API-KEY', null, false, 600, $logger);
+// or later:
+$owm->setLogger($logger);
+```
+
+Custom fetcher
+--------------
+
+You can pass any implementation of `AJUR\OpenWeatherMap\Fetcher\FetcherInterface`:
+
+```php
+use AJUR\OpenWeatherMap\Fetcher\FetcherInterface;
+
+final class MyFetcher implements FetcherInterface
+{
+    public function fetch($url)
+    {
+        // Return the response body as a string or throw an exception.
+    }
+}
+
+$owm = new OpenWeatherMap('YOUR-API-KEY', new MyFetcher());
+```
+
+The default `CurlFetcher` uses `mj4444/simple-http-client`, supports connect/request timeouts
+(5 s / 10 s by default, configurable through cURL options) and converts transport errors into
+`AJUR\OpenWeatherMap\Exception`. `FileGetContentsFetcher` is available as a fallback.
+
+Caching
+-------
+
+Extend `AJUR\OpenWeatherMap\AbstractCache` and pass an instance to the constructor:
+
+```php
+$owm = new OpenWeatherMap('YOUR-API-KEY', null, new MyCache(), 600);
+```
+
+Passing `0` as the cache lifetime disables caching. `$owm->wasCached()` reports whether the last
+response came from the cache.
+
+Error handling
+==============
+
+- Empty or whitespace-only API keys throw `InvalidArgumentException`.
+- Invalid constructor arguments throw `InvalidArgumentException`.
+- OpenWeatherMap API errors, malformed JSON/XML and transport failures throw
+  `AJUR\OpenWeatherMap\Exception`. The API error code from the response is preserved in `getCode()`.
+
+Notes on behavior
+=================
+
+- `AJUR\OpenWeatherMap\Util\Time` with only `$from` keeps the original start time and sets
+  `$to` to `23:59:59` of the same day.
+- UV index methods accept both `DateTime` and `DateTimeImmutable`; the input object is not mutated.
+- Parsing is defensive: missing optional fields (`rain`, wind `deg`, etc.) do not produce warnings.
+
+Testing
+=======
+
+```shell
+composer install
+./vendor/bin/phpunit --configuration phpunit.xml.dist
+```
+
+The test suite runs without network access and uses fixtures. CI runs on PHP 8.2, 8.3 and 8.4.
 
 License
 =======
-MIT — Please see the [LICENSE file](https://github.com/Cmfcmf/OpenWeatherMap-PHP-Api/blob/master/LICENSE)
-distributed with this source code for further information regarding copyright and licensing.
 
-**Please check out the following official links to read about the terms, pricing 
-and license of OpenWeatherMap before using the service:**
-- [OpenWeatherMap.org/terms](http://OpenWeatherMap.org/terms)
-- [OpenWeatherMap.org/appid](http://OpenWeatherMap.org/appid)
+MIT — see the [LICENSE](LICENSE) file distributed with this source code.
+
+Please read the official OpenWeatherMap links before using the service:
+
+- [OpenWeatherMap.org/terms](https://openweathermap.org/terms)
+- [OpenWeatherMap.org/appid](https://openweathermap.org/appid)
+- [OpenWeatherMap.org/price](https://openweathermap.org/price)
