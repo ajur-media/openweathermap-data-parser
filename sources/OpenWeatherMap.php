@@ -336,10 +336,15 @@ class OpenWeatherMap implements OpenWeatherMapInterface
             throw new InvalidArgumentException('$type must be either "tick", "hour" or "day"');
         }
 
-        $xml = json_decode($this->getRawWeatherHistory($query, $start, $endOrCount, $type, $units, $lang, $appid), true);
+        $response = $this->getRawWeatherHistory($query, $start, $endOrCount, $type, $units, $lang, $appid);
+        $xml = json_decode($response, true);
 
-        if ($xml['cod'] != 200) {
-            throw new OWMException($xml['message'], $xml['cod']);
+        if (!is_array($xml)) {
+            throw new OWMException('OpenWeatherMap returned an invalid json object. JSON error is: ' . json_last_error_msg());
+        }
+
+        if (($xml['cod'] ?? 0) != 200) {
+            throw new OWMException((string)($xml['message'] ?? 'Unknown error'), (int)($xml['cod'] ?? 0));
         }
 
         return new WeatherHistory($xml, $query);
@@ -604,22 +609,40 @@ class OpenWeatherMap implements OpenWeatherMapInterface
      *
      * @return string
      */
-    private function cacheOrFetchResult($url)
+    private function cacheOrFetchResult(string $url): string
     {
         if ($this->cache !== false) {
             /** @var AbstractCache $cache */
             $cache = $this->cache;
             $cache->setSeconds($this->seconds);
             if ($cache->isCached($url)) {
-                $this->wasCached = true;
-                return $cache->getCached($url);
+                $cached = $cache->getCached($url);
+                if (is_string($cached)) {
+                    $this->wasCached = true;
+
+                    return $cached;
+                }
             }
             $result = $this->fetcher->fetch($url);
+            $result = $this->validateFetchResult($result);
             $cache->setCached($url, $result);
         } else {
             $result = $this->fetcher->fetch($url);
+            $result = $this->validateFetchResult($result);
         }
         $this->wasCached = false;
+
+        return $result;
+    }
+
+    /**
+     * @throws OWMException If the fetcher returned an invalid response.
+     */
+    private function validateFetchResult($result): string
+    {
+        if (!is_string($result)) {
+            throw new OWMException('Fetcher returned an invalid response: expected string.');
+        }
 
         return $result;
     }
@@ -723,22 +746,29 @@ class OpenWeatherMap implements OpenWeatherMapInterface
      * @return \SimpleXMLElement
      * @throws OWMException If the content isn't valid XML.
      */
-    private function parseXML($answer)
+    private function parseXML(string $answer): \SimpleXMLElement
     {
+        if (trim($answer) === '') {
+            throw new OWMException('OpenWeatherMap returned an empty response.');
+        }
+
         // Disable default error handling of SimpleXML (Do not throw E_WARNINGs).
-        libxml_use_internal_errors(true);
+        $previous = libxml_use_internal_errors(true);
         libxml_clear_errors();
         try {
-            return new \SimpleXMLElement($answer);
-        } catch (Exception) {
+            return new \SimpleXMLElement($answer, LIBXML_NONET);
+        } catch (\Throwable) {
             // Invalid xml format. This happens in case OpenWeatherMap returns an error.
             // OpenWeatherMap always uses json for errors, even if one specifies xml as format.
             $error = json_decode($answer, true);
-            if (isset($error['message'])) {
-                throw new OWMException($error['message'], $error['cod'] ?? 0);
-            } else {
-                throw new OWMException('Unknown fatal error: OpenWeatherMap returned the following json object: ' . $answer);
+            if (is_array($error) && isset($error['message'])) {
+                throw new OWMException((string)$error['message'], (int)($error['cod'] ?? 0));
             }
+
+            throw new OWMException('Unknown fatal error: OpenWeatherMap returned the following data: ' . $answer);
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
         }
     }
 
@@ -748,41 +778,43 @@ class OpenWeatherMap implements OpenWeatherMapInterface
      * @return \stdClass
      * @throws OWMException If the content isn't valid JSON.
      */
-    private function parseJson(string $answer)
+    private function parseJson(string $answer): \stdClass
     {
-        $json = json_decode($answer);
-        $json_last_error = json_last_error();
-        if ($json_last_error !== JSON_ERROR_NONE) {
-            $this->logger->error("OWMException: OpenWeatherMap returned an invalid json data. JSON error is:", [ $json_last_error, $this->json_last_error_msg(), $answer ]);
+        if (trim($answer) === '') {
+            throw new OWMException('OpenWeatherMap returned an empty response.');
+        }
 
-            throw new OWMException('OpenWeatherMap returned an invalid json object. JSON error is: ' . $this->json_last_error_msg());
+        try {
+            $json = json_decode($answer, false, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            $this->logger->error('OWMException: OpenWeatherMap returned invalid json data.', [
+                'error' => $e->getMessage(),
+                'response' => $answer,
+            ]);
+
+            throw new OWMException('OpenWeatherMap returned an invalid json object. JSON error is: ' . $e->getMessage(), 0, $e);
+        }
+
+        if (!$json instanceof \stdClass) {
+            $this->logger->error('OWMException: OpenWeatherMap returned non-object json data.', [
+                'response' => $answer,
+            ]);
+
+            throw new OWMException('OpenWeatherMap returned an invalid json object: expected an object.');
         }
 
         if (property_exists($json, 'message') && $json->message !== null) {
-            $this->logger->error("OWMException: ", [ $json_last_error, $json->message ]);
+            $message = is_scalar($json->message) ? (string)$json->message : (string)json_encode($json->message);
+            $code = isset($json->cod) && is_numeric($json->cod) ? (int)$json->cod : 0;
 
-            throw new OWMException('An error occurred: ' . $json->message, $json_last_error);
+            $this->logger->error('OWMException: OpenWeatherMap returned an error.', [
+                'code' => $code,
+                'message' => $message,
+            ]);
+
+            throw new OWMException('An error occurred: ' . $message, $code);
         }
 
         return $json;
-    }
-
-    private function json_last_error_msg()
-    {
-        if (function_exists('json_last_error_msg')) {
-            return json_last_error_msg();
-        }
-
-        static $ERRORS = [
-            JSON_ERROR_NONE     => 'No error',
-            JSON_ERROR_DEPTH    => 'Maximum stack depth exceeded',
-            JSON_ERROR_STATE_MISMATCH => 'State mismatch (invalid or malformed JSON)',
-            JSON_ERROR_CTRL_CHAR => 'Control character error, possibly incorrectly encoded',
-            JSON_ERROR_SYNTAX => 'Syntax error',
-            JSON_ERROR_UTF8 => 'Malformed UTF-8 characters, possibly incorrectly encoded'
-        ];
-
-        $error = json_last_error();
-        return $ERRORS[$error] ?? 'Unknown error';
     }
 }

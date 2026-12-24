@@ -49,8 +49,16 @@ class UVIndex
      */
     public function __construct($data)
     {
+        if (!$data instanceof \stdClass || !isset($data->time, $data->location->latitude, $data->location->longitude, $data->data)) {
+            throw new Exception('Malformed OpenWeatherMap UV index response.');
+        }
+
         $utctz = new \DateTimeZone('UTC');
-        $this->time = new \DateTime($data->time, $utctz);
+        try {
+            $this->time = new \DateTime((string)$data->time, $utctz);
+        } catch (\Exception $e) {
+            throw new Exception('Malformed OpenWeatherMap UV index response: invalid time.', 0, $e);
+        }
         $this->location = new Location($data->location->latitude, $data->location->longitude);
         $this->uvIndex = (float)$data->data;
     }

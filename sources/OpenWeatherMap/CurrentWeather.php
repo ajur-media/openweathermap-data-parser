@@ -96,27 +96,62 @@ class CurrentWeather
         $utctz = new \DateTimeZone('UTC');
 
         if ($data instanceof \SimpleXMLElement) {
-            $this->city = new City( (int)$data->city[ 'id' ], $data->city['name'], $data->city->coord['lat'], $data->city->coord['lon'], $data->city->country);
+            if (!isset($data->city, $data->temperature, $data->humidity, $data->pressure, $data->wind, $data->clouds, $data->weather, $data->lastupdate)) {
+                throw new Exception('Malformed OpenWeatherMap current weather XML response.');
+            }
+
+            $this->city = new City((int)$data->city['id'], $data->city['name'], $data->city->coord['lat'], $data->city->coord['lon'], $data->city->country);
             $this->temperature = new Temperature(new Unit($data->temperature['value'], $data->temperature['unit']), new Unit($data->temperature['min'], $data->temperature['unit']), new Unit($data->temperature['max'], $data->temperature['unit']));
             $this->humidity = new Unit($data->humidity['value'], $data->humidity['unit']);
             $this->pressure = new Unit($data->pressure['value'], $data->pressure['unit']);
             $this->wind = new Wind(
                 new Unit($data->wind->speed['value'], $windSpeedUnit, $data->wind->speed['name']),
-                property_exists($data->wind, 'direction') ? new Unit($data->wind->direction['value'], $data->wind->direction['code'], $data->wind->direction['name']) : null
+                isset($data->wind->direction) ? new Unit($data->wind->direction['value'], $data->wind->direction['code'], $data->wind->direction['name']) : null
             );
             $this->clouds = new Unit($data->clouds['value'], null, $data->clouds['name']);
-            $this->precipitation = new Unit($data->precipitation['value'], $data->precipitation['unit'], $data->precipitation['mode']);
-            $this->sun = new Sun(new \DateTime($data->city->sun['rise'], $utctz), new \DateTime($data->city->sun['set'], $utctz));
-            $this->weather = new Weather( (int)$data->weather[ 'number' ], $data->weather['value'], $data->weather['icon']);
-            $this->lastUpdate = new \DateTime($data->lastupdate['value'], $utctz);
+            $this->precipitation = isset($data->precipitation)
+                ? new Unit($data->precipitation['value'], $data->precipitation['unit'], $data->precipitation['mode'])
+                : new Unit(0.0, '', '');
+            $this->sun = new Sun(
+                $this->parseDateTime($data->city->sun['rise'] ?? null, $utctz, 'sunrise'),
+                $this->parseDateTime($data->city->sun['set'] ?? null, $utctz, 'sunset')
+            );
+            $this->weather = new Weather((int)$data->weather['number'], $data->weather['value'], $data->weather['icon']);
+            $this->lastUpdate = $this->parseDateTime($data->lastupdate['value'] ?? null, $utctz, 'lastupdate');
         } else {
-            $this->city = new City($data->id, $data->name, $data->coord->lat, $data->coord->lon, $data->sys->country);
+            if (!$data instanceof \stdClass) {
+                throw new \InvalidArgumentException('$data must be a SimpleXMLElement or stdClass instance.');
+            }
+
+            if (!isset(
+                $data->id,
+                $data->name,
+                $data->coord->lat,
+                $data->coord->lon,
+                $data->main->temp,
+                $data->main->temp_min,
+                $data->main->temp_max,
+                $data->main->humidity,
+                $data->main->pressure,
+                $data->wind->speed,
+                $data->clouds->all,
+                $data->sys->sunrise,
+                $data->sys->sunset,
+                $data->weather[0]->id,
+                $data->weather[0]->description,
+                $data->weather[0]->icon,
+                $data->dt
+            )) {
+                throw new Exception('Malformed OpenWeatherMap current weather JSON response.');
+            }
+
+            $this->city = new City($data->id, $data->name, $data->coord->lat, $data->coord->lon, $data->sys->country ?? null);
             $this->temperature = new Temperature(new Unit($data->main->temp, $units), new Unit($data->main->temp_min, $units), new Unit($data->main->temp_max, $units));
             $this->humidity = new Unit($data->main->humidity, '%');
             $this->pressure = new Unit($data->main->pressure, 'hPa');
             $this->wind = new Wind(
                 new Unit($data->wind->speed, $windSpeedUnit),
-                property_exists($data->wind, 'deg') ? new Unit($data->wind->deg) : null
+                property_exists($data->wind, 'deg') && $data->wind->deg !== null ? new Unit($data->wind->deg) : null
             );
             $this->clouds = new Unit($data->clouds->all, '%');
 
@@ -127,9 +162,40 @@ class CurrentWeather
             $rainValue = !empty($rain) ? current($rain) : 0.0;
             $this->precipitation = new Unit($rainValue, $rainUnit);
 
-            $this->sun = new Sun(\DateTime::createFromFormat('U', $data->sys->sunrise, $utctz), \DateTime::createFromFormat('U', $data->sys->sunset, $utctz));
+            $this->sun = new Sun(
+                $this->parseTimestamp($data->sys->sunrise, $utctz, 'sunrise'),
+                $this->parseTimestamp($data->sys->sunset, $utctz, 'sunset')
+            );
             $this->weather = new Weather($data->weather[0]->id, $data->weather[0]->description, $data->weather[0]->icon);
-            $this->lastUpdate = \DateTime::createFromFormat('U', $data->dt, $utctz);
+            $this->lastUpdate = $this->parseTimestamp($data->dt, $utctz, 'dt');
+        }
+    }
+
+    private function parseTimestamp($value, \DateTimeZone $utctz, string $field): \DateTime
+    {
+        if (!is_numeric($value)) {
+            throw new Exception('Malformed OpenWeatherMap current weather response: invalid ' . $field . '.');
+        }
+
+        $time = \DateTime::createFromFormat('U', (string)$value, $utctz);
+        if ($time === false) {
+            throw new Exception('Malformed OpenWeatherMap current weather response: invalid ' . $field . '.');
+        }
+
+        return $time;
+    }
+
+    private function parseDateTime($value, \DateTimeZone $utctz, string $field): \DateTime
+    {
+        $value = trim((string)$value);
+        if ($value === '') {
+            throw new Exception('Malformed OpenWeatherMap current weather XML response: missing ' . $field . '.');
+        }
+
+        try {
+            return new \DateTime($value, $utctz);
+        } catch (\Exception $e) {
+            throw new Exception('Malformed OpenWeatherMap current weather XML response: invalid ' . $field . '.', 0, $e);
         }
     }
 }

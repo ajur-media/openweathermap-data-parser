@@ -44,6 +44,10 @@ class Forecast extends CurrentWeather
      */
     public function __construct(\SimpleXMLElement $xml, $units)
     {
+        if (!isset($xml->temperature, $xml->humidity, $xml->pressure, $xml->windSpeed, $xml->clouds, $xml->symbol)) {
+            throw new Exception('Malformed OpenWeatherMap forecast XML response.');
+        }
+
         $utctz = new \DateTimeZone('UTC');
 
         $temperatureUnit = $units == 'metric' ? "&deg;C" : 'F';
@@ -58,17 +62,35 @@ class Forecast extends CurrentWeather
 
         $this->wind = new Wind(
             new Unit($xml->windSpeed['mps'], $windSpeedUnit, $xml->windSpeed['name']),
-            property_exists($xml, 'windDirection') ? new Unit($xml->windDirection['deg'], $xml->windDirection['code'], $xml->windDirection['name']) : null
+            isset($xml->windDirection) ? new Unit($xml->windDirection['deg'], $xml->windDirection['code'], $xml->windDirection['name']) : null
         );
         $this->clouds = new Unit($xml->clouds['all'], $xml->clouds['unit'], $xml->clouds['value']);
-        $this->precipitation = new Unit($xml->precipitation['value'], null, $xml->precipitation['type']);
-        $this->weather = new Weather( (int)$xml->symbol[ 'number' ], $xml->symbol['name'], $xml->symbol['var']);
-        $this->lastUpdate = new \DateTime($xml->lastupdate['value'], $utctz);
+        $this->precipitation = isset($xml->precipitation)
+            ? new Unit($xml->precipitation['value'], $xml->precipitation['unit'], $xml->precipitation['type'])
+            : new Unit(0.0, '', '');
+        $this->weather = new Weather((int)$xml->symbol['number'], $xml->symbol['name'], $xml->symbol['var']);
+        $this->lastUpdate = $this->parseDateTime($xml->lastupdate['value'] ?? null, $utctz, 'lastupdate');
 
         if (isset($xml['from'])) {
-            $this->time = new Time($xml['from'], $xml['to']);
-        } else {
+            $this->time = new Time($xml['from'], $xml['to'] ?? null);
+        } elseif (isset($xml['day'])) {
             $this->time = new Time($xml['day']);
+        } else {
+            throw new Exception('Malformed OpenWeatherMap forecast XML response: missing time period.');
+        }
+    }
+
+    private function parseDateTime($value, \DateTimeZone $utctz, string $field): \DateTime
+    {
+        $value = trim((string)$value);
+        if ($value === '') {
+            throw new Exception('Malformed OpenWeatherMap forecast XML response: missing ' . $field . '.');
+        }
+
+        try {
+            return new \DateTime($value, $utctz);
+        } catch (\Exception $e) {
+            throw new Exception('Malformed OpenWeatherMap forecast XML response: invalid ' . $field . '.', 0, $e);
         }
     }
 }

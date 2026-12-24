@@ -29,7 +29,7 @@ class CurrentWeatherGroup implements \Iterator
      *
      * @see CurrentWeather The CurrentWeather class.
      */
-    private $currentWeathers;
+    private $currentWeathers = [];
 
     /**
      * @internal
@@ -46,6 +46,11 @@ class CurrentWeatherGroup implements \Iterator
      */
     public function __construct(\stdClass $json, $units)
     {
+        if (!isset($json->list) || !is_array($json->list)) {
+            throw new Exception('Malformed OpenWeatherMap weather group response: missing list.');
+        }
+
+        $this->currentWeathers = [];
         foreach ($json->list as $currentWeather) {
             $this->currentWeathers[] = new CurrentWeather($currentWeather, $units);
         }

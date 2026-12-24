@@ -45,7 +45,7 @@ class WeatherHistory implements \Iterator
      *
      * @see WeatherForecast The WeatherForecast class.
      */
-    private $histories;
+    private $histories = [];
 
     /**
      * @internal
@@ -54,45 +54,76 @@ class WeatherHistory implements \Iterator
 
     public function __construct($weatherHistory, $query)
     {
-        if (isset($weatherHistory['list'][0]['city'])) {
-            $country = $weatherHistory['list'][0]['city']['country'];
-            $population = $weatherHistory['list'][0]['city']['population'];
+        if (!is_array($weatherHistory)) {
+            throw new \InvalidArgumentException('$weatherHistory must be an array.');
+        }
+
+        $list = isset($weatherHistory['list']) && is_array($weatherHistory['list'])
+            ? $weatherHistory['list']
+            : [];
+        $firstCity = $list[0]['city'] ?? [];
+
+        $country = $firstCity['country'] ?? null;
+        $population = $firstCity['population'] ?? null;
+
+        if (is_array($query)) {
+            $name = null;
+            $lat = $query['lat'] ?? null;
+            $lon = $query['lon'] ?? null;
         } else {
-            $country = null;
-            $population = null;
+            $name = is_string($query) ? $query : null;
+            $lat = null;
+            $lon = null;
         }
 
         $this->city = new City(
-            $weatherHistory['city_id'],
-            (is_string($query)) ? $query : null,
-            $query['lat'] ?? null,
-            $query['lon'] ?? null,
+            $weatherHistory['city_id'] ?? null,
+            $name,
+            $lat,
+            $lon,
             $country,
             $population
         );
-        $this->calctime = $weatherHistory['calctime'];
+        $this->calctime = $weatherHistory['calctime'] ?? 0;
+        $this->histories = [];
 
         $utctz = new \DateTimeZone('UTC');
-        foreach ($weatherHistory['list'] as $history) {
-            $units = isset($history['rain']) ? array_keys($history['rain']) : [0 => null];
+        foreach ($list as $history) {
+            if (!is_array($history)) {
+                continue;
+            }
+
+            $rain = null;
+            if (isset($history['rain']) && is_array($history['rain']) && $history['rain'] !== []) {
+                $unit = array_key_first($history['rain']);
+                $rain = [
+                    'val' => $history['rain'][$unit],
+                    'unit' => $unit,
+                ];
+            }
+
+            $time = isset($history['dt'])
+                ? \DateTime::createFromFormat('U', (string)$history['dt'], $utctz)
+                : false;
+            if ($time === false) {
+                throw new Exception('Malformed OpenWeatherMap history response: invalid dt.');
+            }
 
             $this->histories[] = new History(
                 $this->city,
-                $history['weather'][0],
+                $history['weather'][0] ?? [],
                 [
-                    'now' => $history['main']['temp'],
-                    'min' => $history['main']['temp_min'],
-                    'max' => $history['main']['temp_max']
+                    'now' => $history['main']['temp'] ?? null,
+                    'min' => $history['main']['temp_min'] ?? null,
+                    'max' => $history['main']['temp_max'] ?? null,
                 ],
-                $history['main']['pressure'],
-                $history['main']['humidity'],
-                $history['clouds']['all'],
-                isset($history['rain']) ? [
-                    'val' => $history['rain'][($units[0])],
-                    'unit' => $units[0]
-                ] : null,
-                $history['wind'],
-                \DateTime::createFromFormat('U', $history['dt'], $utctz));
+                $history['main']['pressure'] ?? null,
+                $history['main']['humidity'] ?? null,
+                $history['clouds']['all'] ?? null,
+                $rain,
+                $history['wind'] ?? [],
+                $time
+            );
         }
     }
 

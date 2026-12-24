@@ -91,15 +91,25 @@ class History
      */
     public function __construct($city, $weather, $temperature, $pressure, $humidity, $clouds, $rain, $wind, $time)
     {
+        $weather = is_array($weather) ? $weather : [];
+        $temperature = is_array($temperature) ? $temperature : [];
+        $wind = is_array($wind) ? $wind : [];
+
         $this->city = $city;
-        $this->weather = new Weather($weather['id'], $weather['description'], $weather['icon']);
-        $this->temperature = new Temperature(new Unit($temperature['now'] - 273.15, "\xB0C"), new Unit($temperature['min'] - 273.15, "\xB0C"), new Unit($temperature['max'] - 273.15, "\xB0C"));
-        $this->pressure = new Unit($pressure, 'kPa');
-        $this->humidity = new Unit($humidity, '%');
-        $this->clouds = new Unit($clouds, '%');
-        $this->precipitation = new Unit($rain['val'], $rain['unit']);
+        $this->weather = new Weather($weather['id'] ?? 0, $weather['description'] ?? '', $weather['icon'] ?? '');
+        $this->temperature = new Temperature(
+            new Unit(((float)($temperature['now'] ?? 0)) - 273.15, "\xB0C"),
+            new Unit(((float)($temperature['min'] ?? 0)) - 273.15, "\xB0C"),
+            new Unit(((float)($temperature['max'] ?? 0)) - 273.15, "\xB0C")
+        );
+        $this->pressure = new Unit($pressure ?? 0, 'kPa');
+        $this->humidity = new Unit($humidity ?? 0, '%');
+        $this->clouds = new Unit($clouds ?? 0, '%');
+        $this->precipitation = is_array($rain)
+            ? new Unit($rain['val'] ?? 0.0, $rain['unit'] ?? '')
+            : new Unit(0.0, '');
         $this->wind = new Wind(
-            new Unit($wind['speed']),
+            new Unit($wind['speed'] ?? 0),
             isset($wind['deg']) ? new Unit($wind['deg']) : null
         );
         $this->time = $time;

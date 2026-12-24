@@ -55,7 +55,7 @@ class WeatherForecast implements \Iterator
      *
      * @see Forecast The Forecast class.
      */
-    private $forecasts;
+    private $forecasts = [];
 
     /**
      * @internal
@@ -74,10 +74,18 @@ class WeatherForecast implements \Iterator
      */
     public function __construct($xml, $units, $days)
     {
+        if (!$xml instanceof \SimpleXMLElement || !isset($xml->location, $xml->sun, $xml->meta)) {
+            throw new \Exception('Malformed OpenWeatherMap forecast XML response.');
+        }
+
         $this->city = new City($xml->location->location['geobaseid'], $xml->location->name, $xml->location->location['latitude'], $xml->location->location['longitude'], $xml->location->country);
         $utctz = new \DateTimeZone('UTC');
-        $this->sun = new Sun(new \DateTime($xml->sun['rise'], $utctz), new \DateTime($xml->sun['set'], $utctz));
-        $this->lastUpdate = new \DateTime($xml->meta->lastupdate, $utctz);
+        $this->sun = new Sun(
+            $this->parseDateTime($xml->sun['rise'] ?? null, $utctz, 'sunrise'),
+            $this->parseDateTime($xml->sun['set'] ?? null, $utctz, 'sunset')
+        );
+        $this->lastUpdate = $this->parseDateTime($xml->meta->lastupdate, $utctz, 'lastupdate');
+        $this->forecasts = [];
 
         $counter = 0;
         foreach ($xml->forecast->time as $time) {
@@ -93,6 +101,20 @@ class WeatherForecast implements \Iterator
             } elseif ($days > 5 && $counter == $days) {
                 break;
             }
+        }
+    }
+
+    private function parseDateTime($value, \DateTimeZone $utctz, string $field): \DateTime
+    {
+        $value = trim((string)$value);
+        if ($value === '') {
+            throw new Exception('Malformed OpenWeatherMap forecast XML response: missing ' . $field . '.');
+        }
+
+        try {
+            return new \DateTime($value, $utctz);
+        } catch (\Exception $e) {
+            throw new Exception('Malformed OpenWeatherMap forecast XML response: invalid ' . $field . '.', 0, $e);
         }
     }
 
