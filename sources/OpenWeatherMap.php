@@ -123,7 +123,7 @@ class OpenWeatherMap implements OpenWeatherMapInterface
      *
      * @api
      */
-    public function __construct(string $apiKey = '', FetcherInterface $fetcher = null, $cache = false, int $seconds = 600, LoggerInterface $logger = null)
+    public function __construct(string $apiKey = '', ?FetcherInterface $fetcher = null, $cache = false, int $seconds = 600, ?LoggerInterface $logger = null)
     {
         if (empty($apiKey)) {
             $seconds = $cache !== false ? $cache : 600;
@@ -165,7 +165,7 @@ class OpenWeatherMap implements OpenWeatherMapInterface
      * @param LoggerInterface|null $logger
      * @return void
      */
-    public function setLogger(LoggerInterface $logger = null): void
+    public function setLogger(?LoggerInterface $logger = null): void
     {
         $this->logger
             = !is_null($logger)

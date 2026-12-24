@@ -12,8 +12,8 @@ use Psr\Log\LoggerInterface;
 
 interface OpenWeatherMapInterface
 {
-    public function __construct(string $apiKey = '', FetcherInterface $fetcher = null, $cache = false, int $seconds = 600, LoggerInterface $logger = null);
-    public function setLogger(LoggerInterface $logger = null): void;
+    public function __construct(string $apiKey = '', ?FetcherInterface $fetcher = null, $cache = false, int $seconds = 600, ?LoggerInterface $logger = null);
+    public function setLogger(?LoggerInterface $logger = null): void;
 
     public function setApiKey(string $apiKey): void;
     public function getApiKey(): string;
