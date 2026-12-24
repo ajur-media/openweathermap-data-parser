@@ -111,7 +111,7 @@ class OpenWeatherMap implements OpenWeatherMapInterface
     /**
      * Constructs the OpenWeatherMap object.
      *
-     * @param string $apiKey  The OpenWeatherMap API key. Required and only optional for BC.
+     * @param string $apiKey  The OpenWeatherMap API key. Required.
      * @param FetcherInterface|null $fetcher The interface to fetch the data from OpenWeatherMap. Defaults to
      *                                       CurlFetcher() if cURL is available. Otherwise defaults to
      *                                       FileGetContentsFetcher() using 'file_get_contents()'.
@@ -123,18 +123,16 @@ class OpenWeatherMap implements OpenWeatherMapInterface
      *
      * @api
      */
-    public function __construct(string $apiKey = '', ?FetcherInterface $fetcher = null, $cache = false, int $seconds = 600, ?LoggerInterface $logger = null)
+    public function __construct(string $apiKey, ?FetcherInterface $fetcher = null, $cache = false, int $seconds = 600, ?LoggerInterface $logger = null)
     {
-        if (empty($apiKey)) {
-            $seconds = $cache !== false ? $cache : 600;
-            $cache = $fetcher ?? false;
-            $fetcher = $apiKey !== '' ? $apiKey : null;
-        } else {
-            $this->apiKey = $apiKey;
+        if (trim($apiKey) === '') {
+            throw new InvalidArgumentException('The OpenWeatherMap API key must not be empty.');
         }
 
+        $this->apiKey = $apiKey;
+
         if ($cache !== false && !($cache instanceof AbstractCache)) {
-            throw new InvalidArgumentException('The cache class must implement the FetcherInterface!');
+            throw new InvalidArgumentException('The cache class must extend ' . AbstractCache::class . '.');
         }
         
         if (!is_numeric($seconds)) {
@@ -182,6 +180,10 @@ class OpenWeatherMap implements OpenWeatherMapInterface
      */
     public function setApiKey(string $apiKey): void
     {
+        if (trim($apiKey) === '') {
+            throw new InvalidArgumentException('The OpenWeatherMap API key must not be empty.');
+        }
+
         $this->apiKey = $apiKey;
     }
 
